@@ -41,6 +41,8 @@ export interface UserProfile {
   weekStartsOn: 'sunday' | 'monday';
   joinedAt: string;
   earnedBadges: EarnedBadge[];
+  xp: number;             // total XP accumulated
+  level: number;          // current level (1–10)
 }
 
 export interface EarnedBadge {
@@ -70,4 +72,9 @@ export interface CompletionStats {
   failed: number;
   missed: number;
   percentage: number;
+}
+
+export interface XPGainEvent {
+  amount: number;
+  reason: 'habit_done' | 'all_done_bonus' | 'streak_bonus';
 }

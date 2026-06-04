@@ -4,24 +4,22 @@ import { useAppActions } from '../hooks/useAppActions';
 import { format, subDays, addDays, isFuture } from 'date-fns';
 import { ChevronLeft, ChevronRight, CheckCircle2, XCircle, SkipForward } from 'lucide-react';
 import { HabitLog } from '../types';
+import { motion } from 'framer-motion';
 
 export const Log: React.FC = () => {
   const { state } = useAppContext();
   const { logHabit } = useAppActions();
   const { habits, logs } = state;
-  const [currentDate, setCurrentDate] = useState(new Date());
+  const [currentDate, setCurrentDate]   = useState(new Date());
+  const [expandedHabit, setExpandedHabit] = useState<string | null>(null);
 
-  const dateStr = format(currentDate, 'yyyy-MM-dd');
+  const dateStr     = format(currentDate, 'yyyy-MM-dd');
   const activeHabits = habits.filter(h => !h.archived);
 
   const prevDay = () => setCurrentDate(subDays(currentDate, 1));
   const nextDay = () => {
-    if (!isFuture(addDays(currentDate, 1))) {
-      setCurrentDate(addDays(currentDate, 1));
-    }
+    if (!isFuture(addDays(currentDate, 1))) setCurrentDate(addDays(currentDate, 1));
   };
-
-  const [expandedHabit, setExpandedHabit] = useState<string | null>(null);
 
   const getLog = (habitId: string) => logs.find(l => l.habitId === habitId && l.date === dateStr);
 
@@ -30,92 +28,184 @@ export const Log: React.FC = () => {
   };
 
   return (
-    <div className="p-6 max-w-2xl mx-auto animate-in fade-in slide-in-from-bottom-4 duration-500">
-      <div className="flex items-center justify-between mb-8 glass-card p-4">
-        <button onClick={prevDay} className="p-2 hover:bg-white/5 rounded-full transition-colors"><ChevronLeft className="w-6 h-6" /></button>
-        <div className="text-center">
-          <h2 className="text-xl font-bold font-display">{format(currentDate, 'MMMM d, yyyy')}</h2>
-          <p className="text-sm text-[var(--text-secondary)]">
+    <div className="page-enter" style={{ padding: '24px 20px', maxWidth: '680px', margin: '0 auto', paddingBottom: '100px' }}>
+
+      {/* ── Date Navigator ── */}
+      <div
+        style={{
+          display: 'flex', alignItems: 'center', justifyContent: 'space-between',
+          background: 'var(--bg-surface)', borderRadius: '20px',
+          border: '1px solid var(--border-default)', padding: '16px 20px',
+          marginBottom: '24px',
+        }}
+      >
+        <button
+          onClick={prevDay}
+          style={{
+            width: '40px', height: '40px', borderRadius: '50%', border: 'none',
+            background: 'var(--bg-input)', cursor: 'pointer', display: 'flex',
+            alignItems: 'center', justifyContent: 'center', color: '#F97316',
+            transition: 'background 0.15s',
+          }}
+        >
+          <ChevronLeft style={{ width: '20px', height: '20px' }} />
+        </button>
+
+        <div style={{ textAlign: 'center' }}>
+          <h2 style={{ fontFamily: 'var(--font-display)', fontWeight: 800, fontSize: '1.15rem', marginBottom: '2px' }}>
+            {format(currentDate, 'MMMM d, yyyy')}
+          </h2>
+          <p style={{ fontSize: '0.8rem', color: 'var(--text-secondary)' }}>
             {format(currentDate, 'EEEE')}
           </p>
         </div>
-        <button 
-          onClick={nextDay} 
+
+        <button
+          onClick={nextDay}
           disabled={isFuture(addDays(currentDate, 1))}
-          className="p-2 hover:bg-white/5 rounded-full transition-colors disabled:opacity-30"
+          style={{
+            width: '40px', height: '40px', borderRadius: '50%', border: 'none',
+            background: 'var(--bg-input)', cursor: 'pointer', display: 'flex',
+            alignItems: 'center', justifyContent: 'center', color: '#F97316',
+            transition: 'background 0.15s', opacity: isFuture(addDays(currentDate, 1)) ? 0.3 : 1,
+          }}
         >
-          <ChevronRight className="w-6 h-6" />
+          <ChevronRight style={{ width: '20px', height: '20px' }} />
         </button>
       </div>
 
+      {/* ── Habit Rows ── */}
       {activeHabits.length === 0 ? (
-        <div className="text-center p-8 glass-card border-dashed">
-          <p className="text-[var(--text-secondary)]">No habits to track yet.</p>
+        <div
+          style={{
+            textAlign: 'center', padding: '48px 20px',
+            background: 'var(--bg-surface)', borderRadius: '20px',
+            border: '1px dashed var(--border-default)',
+          }}
+        >
+          <p style={{ color: 'var(--text-secondary)' }}>No habits to track yet.</p>
         </div>
       ) : (
-        <div className="space-y-4">
-          {activeHabits.map(habit => {
-            const log = getLog(habit.id);
-            const isDone = log?.status === 'done';
+        <div style={{ display: 'flex', flexDirection: 'column', gap: '12px' }}>
+          {activeHabits.map((habit, i) => {
+            const log      = getLog(habit.id);
+            const isDone   = log?.status === 'done';
             const isSkipped = log?.status === 'skipped';
             const isFailed = log?.status === 'failed';
             const isExpanded = expandedHabit === habit.id;
 
             return (
-              <div key={habit.id} className="glass-card p-4 transition-all">
-                <div className="flex flex-col sm:flex-row justify-between items-center gap-4">
-                  <div className="flex items-center gap-4 w-full sm:w-auto">
-                    <div className="w-12 h-12 rounded-full flex items-center justify-center text-2xl bg-[var(--bg-elevated)]" style={{ color: habit.color }}>
+              <motion.div
+                key={habit.id}
+                initial={{ opacity: 0, y: 14 }}
+                animate={{ opacity: 1, y: 0 }}
+                transition={{ delay: i * 0.04 }}
+                style={{
+                  background: isDone
+                    ? 'rgba(34,197,94,0.05)'
+                    : isSkipped
+                    ? 'rgba(251,191,36,0.04)'
+                    : isFailed
+                    ? 'rgba(239,68,68,0.05)'
+                    : 'var(--bg-surface)',
+                  borderRadius: '20px',
+                  border: `1px solid ${isDone ? 'rgba(34,197,94,0.2)' : isSkipped ? 'rgba(251,191,36,0.2)' : isFailed ? 'rgba(239,68,68,0.2)' : 'var(--border-default)'}`,
+                  padding: '18px',
+                  transition: 'all 0.2s ease',
+                }}
+              >
+                <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: '16px', flexWrap: 'wrap' }}>
+                  {/* Habit info */}
+                  <div style={{ display: 'flex', alignItems: 'center', gap: '14px' }}>
+                    <div
+                      style={{
+                        width: '48px', height: '48px', borderRadius: '50%',
+                        display: 'flex', alignItems: 'center', justifyContent: 'center',
+                        fontSize: '22px',
+                        background: 'linear-gradient(135deg, rgba(249,115,22,0.12), rgba(251,191,36,0.06))',
+                        border: '1px solid rgba(249,115,22,0.2)',
+                      }}
+                    >
                       {habit.icon}
                     </div>
                     <div>
-                      <h3 className="font-bold font-display">{habit.name}</h3>
-                      <p className="text-xs text-[var(--text-secondary)] capitalize">{habit.timeOfDay}</p>
+                      <h3 style={{ fontFamily: 'var(--font-display)', fontWeight: 700, marginBottom: '2px' }}>
+                        {habit.name}
+                      </h3>
+                      <p style={{ fontSize: '0.75rem', color: 'var(--text-secondary)', textTransform: 'capitalize' }}>
+                        {habit.timeOfDay}
+                      </p>
                     </div>
                   </div>
-                  
-                  <div className="flex gap-2">
-                    <button 
+
+                  {/* Action buttons */}
+                  <div style={{ display: 'flex', gap: '8px' }}>
+                    {/* Done */}
+                    <button
                       onClick={() => logHabit(habit.id, dateStr, 'done')}
-                      className={`p-3 rounded-full transition-all ${isDone ? 'bg-[var(--accent-emerald)] text-white shadow-lg scale-110' : 'bg-[var(--bg-input)] text-[var(--text-muted)] hover:text-[var(--accent-emerald)]'}`}
+                      title="Done"
+                      className={`log-btn log-btn-done ripple-btn ${isDone ? 'active' : ''}`}
                     >
-                      <CheckCircle2 className="w-6 h-6" />
+                      <CheckCircle2 style={{ width: '22px', height: '22px' }} />
                     </button>
-                    <button 
+
+                    {/* Skip */}
+                    <button
                       onClick={() => logHabit(habit.id, dateStr, 'skipped')}
-                      className={`p-3 rounded-full transition-all ${isSkipped ? 'bg-[var(--accent-amber)] text-white shadow-lg scale-110' : 'bg-[var(--bg-input)] text-[var(--text-muted)] hover:text-[var(--accent-amber)]'}`}
+                      title="Skip"
+                      className={`log-btn log-btn-skip ripple-btn ${isSkipped ? 'active' : ''}`}
                     >
-                      <SkipForward className="w-6 h-6" />
+                      <SkipForward style={{ width: '22px', height: '22px' }} />
                     </button>
-                    <button 
+
+                    {/* Fail */}
+                    <button
                       onClick={() => logHabit(habit.id, dateStr, 'failed')}
-                      className={`p-3 rounded-full transition-all ${isFailed ? 'bg-[var(--accent-rose)] text-white shadow-lg scale-110' : 'bg-[var(--bg-input)] text-[var(--text-muted)] hover:text-[var(--accent-rose)]'}`}
+                      title="Failed"
+                      className={`log-btn log-btn-fail ripple-btn ${isFailed ? 'active' : ''}`}
                     >
-                      <XCircle className="w-6 h-6" />
+                      <XCircle style={{ width: '22px', height: '22px' }} />
                     </button>
                   </div>
                 </div>
 
-                {/* Optional Mood & Note */}
+                {/* Mood & Note expander */}
                 {log && (
-                  <div className="mt-4 pt-4 border-t border-[var(--border-default)]">
-                    <button 
+                  <div style={{ marginTop: '14px', paddingTop: '14px', borderTop: '1px solid var(--border-default)' }}>
+                    <button
                       onClick={() => setExpandedHabit(isExpanded ? null : habit.id)}
-                      className="text-sm text-[var(--accent-indigo)] font-bold mb-2"
+                      style={{
+                        fontSize: '0.8rem', fontWeight: 700, color: '#F97316',
+                        background: 'transparent', border: 'none', cursor: 'pointer',
+                        fontFamily: 'var(--font-display)', marginBottom: '8px',
+                      }}
                     >
-                      {isExpanded ? '- Hide Details' : '+ Add Note/Mood'}
+                      {isExpanded ? '− Hide Details' : '+ Add Note / Mood'}
                     </button>
-                    
+
                     {isExpanded && (
-                      <div className="space-y-4 animate-in slide-in-from-top-2 duration-300">
+                      <motion.div
+                        initial={{ opacity: 0, height: 0 }}
+                        animate={{ opacity: 1, height: 'auto' }}
+                        style={{ display: 'flex', flexDirection: 'column', gap: '14px' }}
+                      >
                         <div>
-                          <label className="block text-xs text-[var(--text-secondary)] mb-2 uppercase tracking-wide">Mood</label>
-                          <div className="flex gap-2 text-2xl">
+                          <label style={{ display: 'block', fontSize: '0.7rem', color: 'var(--text-secondary)', textTransform: 'uppercase', letterSpacing: '0.06em', marginBottom: '8px' }}>
+                            Mood
+                          </label>
+                          <div style={{ display: 'flex', gap: '8px', fontSize: '1.5rem' }}>
                             {([1, 2, 3, 4, 5] as const).map(m => (
-                              <button 
+                              <button
                                 key={m}
                                 onClick={() => updateMoodNote(habit.id, log, m, log.note || '')}
-                                className={`p-2 rounded-full transition-all ${log.mood === m ? 'bg-[var(--bg-elevated)] scale-110 shadow' : 'opacity-50 hover:opacity-100'}`}
+                                style={{
+                                  padding: '6px', borderRadius: '10px', border: 'none', cursor: 'pointer',
+                                  background: log.mood === m ? 'rgba(249,115,22,0.15)' : 'transparent',
+                                  transform: log.mood === m ? 'scale(1.2)' : 'scale(1)',
+                                  transition: 'all 0.15s',
+                                  outline: log.mood === m ? '1px solid rgba(249,115,22,0.4)' : 'none',
+                                  opacity: log.mood === m ? 1 : 0.55,
+                                }}
                               >
                                 {m === 1 ? '😫' : m === 2 ? '😕' : m === 3 ? '😐' : m === 4 ? '🙂' : '🤩'}
                               </button>
@@ -123,21 +213,28 @@ export const Log: React.FC = () => {
                           </div>
                         </div>
                         <div>
-                          <label className="block text-xs text-[var(--text-secondary)] mb-2 uppercase tracking-wide">Note</label>
-                          <input 
+                          <label style={{ display: 'block', fontSize: '0.7rem', color: 'var(--text-secondary)', textTransform: 'uppercase', letterSpacing: '0.06em', marginBottom: '8px' }}>
+                            Note
+                          </label>
+                          <input
                             type="text"
                             maxLength={200}
                             placeholder="How did it go? (max 200 chars)"
                             value={log.note || ''}
-                            onChange={(e) => updateMoodNote(habit.id, log, log.mood, e.target.value)}
-                            className="w-full bg-[var(--bg-input)] border border-[var(--border-default)] rounded-xl p-3 text-sm focus:border-[var(--accent-indigo)] outline-none"
+                            onChange={e => updateMoodNote(habit.id, log, log.mood, e.target.value)}
+                            style={{
+                              width: '100%', background: 'var(--bg-input)',
+                              border: '1px solid var(--border-default)', borderRadius: '12px',
+                              padding: '10px 14px', color: 'var(--text-primary)',
+                              fontSize: '0.875rem', fontFamily: 'var(--font-body)', outline: 'none',
+                            }}
                           />
                         </div>
-                      </div>
+                      </motion.div>
                     )}
                   </div>
                 )}
-              </div>
+              </motion.div>
             );
           })}
         </div>

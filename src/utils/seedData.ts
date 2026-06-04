@@ -81,12 +81,14 @@ export const initializeSeedData = () => {
   }
 
   const user: UserProfile = {
-    name: "Arjun",
+    name: "Jaskirat",
     avatar: "🧑",
     theme: "dark",
     weekStartsOn: "monday",
     joinedAt: new Date().toISOString(),
-    earnedBadges: []
+    earnedBadges: [],
+    xp: 0,
+    level: 1,
   };
 
   localStorage.setItem("hf_habits", JSON.stringify(habits));

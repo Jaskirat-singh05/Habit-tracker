@@ -10,6 +10,7 @@ type Action =
   | { type: 'LOG_HABIT'; payload: HabitLog }
   | { type: 'UPDATE_USER'; payload: Partial<UserProfile> }
   | { type: 'EARN_BADGE'; payload: EarnedBadge }
+  | { type: 'ADD_XP'; payload: number }
   | { type: 'SET_ONBOARDED'; payload: boolean }
   | { type: 'CLEAR_ALL_DATA' }
   | { type: 'LOAD_STATE'; payload: AppState };
@@ -23,10 +24,14 @@ const initialState: AppState = {
     theme: 'dark',
     weekStartsOn: 'sunday',
     joinedAt: new Date().toISOString(),
-    earnedBadges: []
+    earnedBadges: [],
+    xp: 0,
+    level: 1,
   },
   isOnboarded: false
 };
+
+import { getLevelFromXP } from '../utils/xpEngine';
 
 const appReducer = (state: AppState, action: Action): AppState => {
   switch (action.type) {
@@ -63,6 +68,11 @@ const appReducer = (state: AppState, action: Action): AppState => {
       return { ...state, user: { ...state.user, ...action.payload } };
     case 'EARN_BADGE':
       return { ...state, user: { ...state.user, earnedBadges: [...state.user.earnedBadges, action.payload] } };
+    case 'ADD_XP': {
+      const newXP    = (state.user.xp || 0) + action.payload;
+      const { level } = getLevelFromXP(newXP);
+      return { ...state, user: { ...state.user, xp: newXP, level } };
+    }
     case 'SET_ONBOARDED':
       return { ...state, isOnboarded: action.payload };
     case 'CLEAR_ALL_DATA':
@@ -85,16 +95,25 @@ export const AppProvider: React.FC<{ children: ReactNode }> = ({ children }) => 
   // Initial load
   useEffect(() => {
     const loadedHabits = loadStorage<Habit[]>('hf_habits', []);
-    const loadedLogs = loadStorage<HabitLog[]>('hf_logs', []);
-    const loadedUser = loadStorage<UserProfile>('hf_user', initialState.user);
+    const loadedLogs   = loadStorage<HabitLog[]>('hf_logs', []);
+    const loadedUser   = loadStorage<UserProfile>('hf_user', initialState.user);
     const loadedOnboardedStr = loadStorage<string>('hf_onboarded', 'false');
+
+    // Ensure legacy saves without xp/level still work
+    const safeUser: UserProfile = {
+      ...initialState.user,
+      ...loadedUser,
+      xp:    loadedUser.xp    ?? 0,
+      level: loadedUser.level ?? 1,
+      earnedBadges: loadedUser.earnedBadges ?? [],
+    };
 
     dispatch({
       type: 'LOAD_STATE',
       payload: {
         habits: loadedHabits,
         logs: loadedLogs,
-        user: loadedUser,
+        user: safeUser,
         isOnboarded: loadedOnboardedStr === 'true'
       }
     });
@@ -102,12 +121,12 @@ export const AppProvider: React.FC<{ children: ReactNode }> = ({ children }) => 
 
   // Save to localStorage whenever state changes
   useEffect(() => {
-    saveStorage('hf_habits', state.habits);
-    saveStorage('hf_logs', state.logs);
-    saveStorage('hf_user', state.user);
+    saveStorage('hf_habits',    state.habits);
+    saveStorage('hf_logs',      state.logs);
+    saveStorage('hf_user',      state.user);
     saveStorage('hf_onboarded', String(state.isOnboarded));
-    
-    // Manage theme attribute on document root
+
+    // Theme management
     if (state.user.theme === 'dark') {
       document.documentElement.setAttribute('data-theme', 'dark');
       document.documentElement.classList.add('dark');
@@ -115,7 +134,6 @@ export const AppProvider: React.FC<{ children: ReactNode }> = ({ children }) => 
       document.documentElement.setAttribute('data-theme', 'light');
       document.documentElement.classList.remove('dark');
     } else {
-      // System theme handling can be more complex, simplify for now
       const isDark = window.matchMedia('(prefers-color-scheme: dark)').matches;
       document.documentElement.setAttribute('data-theme', isDark ? 'dark' : 'light');
     }
@@ -130,8 +148,6 @@ export const AppProvider: React.FC<{ children: ReactNode }> = ({ children }) => 
 
 export const useAppContext = () => {
   const context = useContext(AppContext);
-  if (!context) {
-    throw new Error('useAppContext must be used within AppProvider');
-  }
+  if (!context) throw new Error('useAppContext must be used within AppProvider');
   return context;
 };

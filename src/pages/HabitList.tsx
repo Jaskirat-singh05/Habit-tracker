@@ -4,149 +4,260 @@ import { useAppActions } from '../hooks/useAppActions';
 import { Link } from 'react-router-dom';
 import { Plus, Search, MoreVertical, Edit2, Archive, Trash2, Flame } from 'lucide-react';
 import { calculateStreak } from '../utils/streakCalc';
+import { motion } from 'framer-motion';
 
 export const HabitList: React.FC = () => {
   const { state } = useAppContext();
   const { archiveHabit, deleteHabit } = useAppActions();
   const { habits, logs } = state;
-  
-  const [filter, setFilter] = useState<'all'|'daily'|'weekly'|'archived'>('all');
-  const [search, setSearch] = useState('');
+
+  const [filter, setFilter]   = useState<'all'|'daily'|'weekly'|'archived'>('all');
+  const [search, setSearch]   = useState('');
   const [menuOpen, setMenuOpen] = useState<string | null>(null);
 
   const filteredHabits = habits.filter(h => {
     if (search && !h.name.toLowerCase().includes(search.toLowerCase())) return false;
     if (filter === 'archived') return h.archived;
     if (h.archived) return false;
-    
-    if (filter === 'daily') return h.frequency === 'daily';
+    if (filter === 'daily')  return h.frequency === 'daily';
     if (filter === 'weekly') return h.frequency === 'x_per_week' || h.frequency === 'specific_days';
     return true;
   });
 
   const handleDelete = (id: string) => {
-    if (window.confirm("Are you sure you want to delete this habit permanently? All history will be lost.")) {
+    if (window.confirm('Are you sure you want to delete this habit permanently? All history will be lost.')) {
       deleteHabit(id);
       setMenuOpen(null);
     }
   };
 
+  const filterLabels: Record<string, string> = {
+    all: 'All', daily: 'Daily', weekly: 'Weekly', archived: 'Archived',
+  };
+
   return (
-    <div className="p-6 max-w-4xl mx-auto animate-in fade-in duration-500 space-y-6">
-      <div className="flex flex-col md:flex-row justify-between items-start md:items-center gap-4">
+    <div className="page-enter" style={{ padding: '24px 20px', maxWidth: '960px', margin: '0 auto', paddingBottom: '100px' }}>
+
+      {/* ── Header Row ── */}
+      <div style={{ display: 'flex', flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', marginBottom: '24px', gap: '16px', flexWrap: 'wrap' }}>
         <div>
-          <h1 className="text-3xl font-bold font-display">All Habits</h1>
-          <p className="text-[var(--text-secondary)] mt-1">Manage and organize your routines.</p>
+          <h1 style={{ fontFamily: 'var(--font-display)', fontWeight: 900, fontSize: 'clamp(1.6rem, 4vw, 2.2rem)', letterSpacing: '-0.02em' }}>
+            All Habits
+          </h1>
+          <p style={{ color: 'var(--text-secondary)', fontSize: '0.875rem', marginTop: '4px' }}>
+            Manage and organize your routines.
+          </p>
         </div>
-        <Link 
-          to="/habits/new" 
-          className="bg-[var(--accent-indigo)] text-white px-6 py-3 rounded-xl font-bold flex items-center gap-2 hover:bg-[var(--accent-indigo)]/90 transition-colors shadow-[var(--shadow-glow)] w-full md:w-auto justify-center"
+        <Link
+          to="/habits/new"
+          className="btn-primary"
+          style={{ textDecoration: 'none', whiteSpace: 'nowrap' }}
         >
-          <Plus className="w-5 h-5" /> New Habit
+          <Plus style={{ width: '18px', height: '18px' }} />
+          New Habit
         </Link>
       </div>
 
-      <div className="flex flex-col md:flex-row gap-4 items-center">
-        <div className="relative w-full md:w-96">
-          <Search className="absolute left-4 top-1/2 -translate-y-1/2 w-5 h-5 text-[var(--text-secondary)]" />
-          <input 
+      {/* ── Search + Filters ── */}
+      <div style={{ display: 'flex', flexDirection: 'column', gap: '12px', marginBottom: '24px' }}>
+        {/* Search */}
+        <div style={{ position: 'relative', maxWidth: '400px' }}>
+          <Search
+            style={{
+              position: 'absolute', left: '14px', top: '50%', transform: 'translateY(-50%)',
+              width: '18px', height: '18px', color: 'var(--text-secondary)',
+            }}
+          />
+          <input
             type="text"
             placeholder="Search habits..."
             value={search}
             onChange={e => setSearch(e.target.value)}
-            className="w-full bg-[var(--bg-input)] border border-[var(--border-default)] rounded-xl py-3 pl-12 pr-4 focus:border-[var(--accent-indigo)] outline-none"
+            style={{
+              width: '100%',
+              background: 'var(--bg-input)',
+              border: '1px solid var(--border-default)',
+              borderRadius: '14px',
+              padding: '12px 16px 12px 42px',
+              color: 'var(--text-primary)',
+              fontSize: '0.9rem',
+              fontFamily: 'var(--font-body)',
+              outline: 'none',
+              transition: 'border-color 0.2s, box-shadow 0.2s',
+            }}
           />
         </div>
-        
-        <div className="flex gap-2 w-full md:w-auto overflow-x-auto pb-2 md:pb-0 hide-scrollbar">
+
+        {/* Filter pills */}
+        <div style={{ display: 'flex', gap: '8px', flexWrap: 'wrap' }}>
           {(['all', 'daily', 'weekly', 'archived'] as const).map(f => (
             <button
               key={f}
               onClick={() => setFilter(f)}
-              className={`px-4 py-2 rounded-lg text-sm whitespace-nowrap capitalize ${filter === f ? 'bg-[var(--bg-elevated)] border-[var(--border-active)] border text-[var(--accent-indigo)] font-bold' : 'bg-[var(--bg-surface)] border border-[var(--border-default)] text-[var(--text-secondary)] hover:text-white'}`}
+              className={`filter-pill ${filter === f ? 'active' : 'inactive'}`}
             >
-              {f}
+              {filterLabels[f]}
             </button>
           ))}
         </div>
       </div>
 
-      <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
+      {/* ── Grid ── */}
+      <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fill, minmax(280px, 1fr))', gap: '16px' }}>
         {filteredHabits.length === 0 ? (
-          <div className="col-span-full p-12 text-center glass-card border-dashed">
-            <div className="text-4xl mb-4">🍃</div>
-            <h3 className="text-xl font-bold mb-2 font-display">No habits found</h3>
-            <p className="text-[var(--text-secondary)]">Adjust your filters or create a new habit.</p>
+          <div
+            style={{
+              gridColumn: '1 / -1',
+              padding: '60px 20px',
+              textAlign: 'center',
+              background: 'var(--bg-surface)',
+              borderRadius: '20px',
+              border: '1px dashed #2A2A2A',
+            }}
+          >
+            <div style={{ fontSize: '3rem', marginBottom: '12px' }}>🍃</div>
+            <h3 style={{ fontFamily: 'var(--font-display)', fontWeight: 700, fontSize: '1.1rem', marginBottom: '6px' }}>
+              No habits found
+            </h3>
+            <p style={{ color: 'var(--text-secondary)', fontSize: '0.85rem' }}>
+              Adjust your filters or create a new habit.
+            </p>
           </div>
         ) : (
-          filteredHabits.map(habit => {
+          filteredHabits.map((habit, i) => {
             const { currentStreak, bestStreak } = calculateStreak(habit.id, logs);
             return (
-              <div key={habit.id} className="glass-card p-5 relative group">
-                <div className="flex justify-between items-start mb-4">
-                  <div className="flex items-center gap-3">
-                    <div 
-                      className="w-12 h-12 rounded-xl flex items-center justify-center text-2xl shadow-inner"
-                      style={{ backgroundColor: `${habit.color}20` }}
+              <motion.div
+                key={habit.id}
+                initial={{ opacity: 0, y: 16 }}
+                animate={{ opacity: 1, y: 0 }}
+                transition={{ delay: i * 0.04 }}
+                whileHover={{ boxShadow: '0 0 20px rgba(249,115,22,0.08)' }}
+                whileTap={{ scale: 0.97 }}
+                style={{
+                  background: 'var(--bg-surface)',
+                  borderRadius: '20px',
+                  border: '1px solid var(--border-default)',
+                  padding: '20px',
+                  position: 'relative',
+                  cursor: 'default',
+                }}
+              >
+                {/* Top row */}
+                <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'flex-start', marginBottom: '16px' }}>
+                  <div style={{ display: 'flex', alignItems: 'center', gap: '12px' }}>
+                    <div
+                      style={{
+                        width: '48px', height: '48px', borderRadius: '14px',
+                        display: 'flex', alignItems: 'center', justifyContent: 'center',
+                        fontSize: '22px',
+                        background: 'linear-gradient(135deg, rgba(249,115,22,0.12), rgba(251,191,36,0.06))',
+                        border: '1px solid rgba(249,115,22,0.2)',
+                      }}
                     >
                       {habit.icon}
                     </div>
                     <div>
-                      <h3 className="font-bold font-display">{habit.name}</h3>
-                      <p className="text-xs text-[var(--text-secondary)] capitalize">
+                      <h3 style={{ fontFamily: 'var(--font-display)', fontWeight: 700, fontSize: '0.95rem', marginBottom: '2px' }}>
+                        {habit.name}
+                      </h3>
+                      <p style={{ fontSize: '0.72rem', color: 'var(--text-secondary)', textTransform: 'capitalize' }}>
                         {habit.frequency.replace('_', ' ')} • {habit.category}
                       </p>
                     </div>
                   </div>
-                  
-                  <div className="relative">
-                    <button 
+
+                  {/* Menu */}
+                  <div style={{ position: 'relative' }}>
+                    <button
                       onClick={() => setMenuOpen(menuOpen === habit.id ? null : habit.id)}
-                      className="p-2 hover:bg-white/5 rounded-full text-[var(--text-secondary)]"
+                      style={{
+                        padding: '6px', borderRadius: '8px', border: 'none',
+                        background: 'transparent', cursor: 'pointer', color: 'var(--text-secondary)',
+                        transition: 'background 0.15s',
+                      }}
                     >
-                      <MoreVertical className="w-5 h-5" />
+                      <MoreVertical style={{ width: '18px', height: '18px' }} />
                     </button>
-                    
+
                     {menuOpen === habit.id && (
-                      <div className="absolute right-0 top-full mt-2 w-48 bg-[var(--bg-elevated)] rounded-xl border border-[var(--border-default)] shadow-xl overflow-hidden z-10">
-                        <Link 
+                      <div
+                        style={{
+                          position: 'absolute', right: 0, top: '100%', marginTop: '8px',
+                          width: '180px', background: '#222222', borderRadius: '14px',
+                          border: '1px solid var(--border-default)', boxShadow: '0 8px 32px rgba(0,0,0,0.5)',
+                          overflow: 'hidden', zIndex: 20,
+                        }}
+                      >
+                        <Link
                           to={`/habits/${habit.id}/edit`}
-                          className="flex items-center gap-3 px-4 py-3 hover:bg-white/5 text-sm"
+                          style={{ display: 'flex', alignItems: 'center', gap: '10px', padding: '12px 16px', fontSize: '0.85rem', color: 'var(--text-primary)', textDecoration: 'none' }}
                         >
-                          <Edit2 className="w-4 h-4" /> Edit Habit
+                          <Edit2 style={{ width: '15px', height: '15px' }} /> Edit Habit
                         </Link>
                         {!habit.archived && (
-                          <button 
+                          <button
                             onClick={() => { archiveHabit(habit.id); setMenuOpen(null); }}
-                            className="flex items-center gap-3 px-4 py-3 hover:bg-white/5 w-full text-left text-sm"
+                            style={{ display: 'flex', alignItems: 'center', gap: '10px', padding: '12px 16px', fontSize: '0.85rem', color: 'var(--text-primary)', width: '100%', textAlign: 'left', background: 'transparent', border: 'none', cursor: 'pointer' }}
                           >
-                            <Archive className="w-4 h-4" /> Archive
+                            <Archive style={{ width: '15px', height: '15px' }} /> Archive
                           </button>
                         )}
-                        <button 
+                        <button
                           onClick={() => handleDelete(habit.id)}
-                          className="flex items-center gap-3 px-4 py-3 hover:bg-[var(--accent-rose)]/10 text-[var(--accent-rose)] w-full text-left text-sm"
+                          style={{ display: 'flex', alignItems: 'center', gap: '10px', padding: '12px 16px', fontSize: '0.85rem', color: '#EF4444', width: '100%', textAlign: 'left', background: 'transparent', border: 'none', cursor: 'pointer' }}
                         >
-                          <Trash2 className="w-4 h-4" /> Delete Permanently
+                          <Trash2 style={{ width: '15px', height: '15px' }} /> Delete
                         </button>
                       </div>
                     )}
                   </div>
                 </div>
-                
-                <div className="flex justify-between items-end border-t border-[var(--border-default)] pt-4 mt-4">
+
+                {/* Streak row */}
+                <div
+                  style={{
+                    display: 'flex', justifyContent: 'space-between', alignItems: 'flex-end',
+                    borderTop: '1px solid var(--border-default)', paddingTop: '14px',
+                  }}
+                >
                   <div>
-                    <p className="text-xs text-[var(--text-secondary)] mb-1">Current Streak</p>
-                    <div className="flex items-center gap-1 font-bold font-mono">
-                      <Flame className="w-4 h-4 text-[var(--accent-amber)]" /> {currentStreak} days
+                    <p style={{ fontSize: '0.7rem', color: 'var(--text-secondary)', marginBottom: '4px' }}>
+                      Current Streak
+                    </p>
+                    <div style={{ display: 'flex', alignItems: 'center', gap: '5px' }}>
+                      <span className="streak-fire">🔥</span>
+                      <span
+                        style={{
+                          fontFamily: 'var(--font-display)',
+                          fontWeight: 900,
+                          fontSize: '1.1rem',
+                          color: '#F97316',
+                          textShadow: '0 0 12px rgba(249,115,22,0.4)',
+                        }}
+                      >
+                        {currentStreak}
+                      </span>
+                      <span style={{ fontSize: '0.72rem', color: 'var(--text-secondary)' }}>days</span>
                     </div>
                   </div>
-                  <div className="text-right">
-                    <p className="text-xs text-[var(--text-secondary)] mb-1">Best Streak</p>
-                    <div className="font-bold font-mono">{bestStreak} days</div>
+                  <div style={{ textAlign: 'right' }}>
+                    <p style={{ fontSize: '0.7rem', color: 'var(--text-secondary)', marginBottom: '4px' }}>
+                      Best Streak
+                    </p>
+                    <span
+                      style={{
+                        fontFamily: 'var(--font-display)',
+                        fontWeight: 800,
+                        fontSize: '1rem',
+                        color: '#FBBF24',
+                      }}
+                    >
+                      {bestStreak} days
+                    </span>
                   </div>
                 </div>
-              </div>
+              </motion.div>
             );
           })
         )}

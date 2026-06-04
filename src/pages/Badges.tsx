@@ -1,55 +1,208 @@
-import React from 'react';
+import React, { useState } from 'react';
 import { useAppContext } from '../store/AppContext';
+import { BADGE_DEFINITIONS } from '../utils/badgeEngine';
+import { motion, AnimatePresence } from 'framer-motion';
+import { Lock, Trophy } from 'lucide-react';
+
+const CATEGORIES = ['All', 'Streaks', 'Completion', 'Consistency', 'Milestones'] as const;
 
 export const Badges: React.FC = () => {
   const { state } = useAppContext();
-  const earned = state.user.earnedBadges;
+  const earned    = state.user.earnedBadges;
+  const earnedIds = new Set(earned.map(e => e.badgeId));
+  const [filter, setFilter]     = useState<typeof CATEGORIES[number]>('All');
+  const [selectedBadge, setSelectedBadge] = useState<string | null>(null);
 
-  const BADGE_DEFINITIONS = [
-    { id: 'first_step', icon: '🎯', name: 'First Step', desc: 'First habit logged as Done' },
-    { id: 'on_fire', icon: '🔥', name: 'On Fire', desc: '7-day streak on any habit' },
-    { id: 'unstoppable', icon: '⚡', name: 'Unstoppable', desc: '21-day streak on any habit' },
-    { id: 'diamond_habit', icon: '💎', name: 'Diamond Habit', desc: '66-day streak on any habit' },
-    { id: 'legendary', icon: '🏆', name: 'Legendary', desc: '100-day streak on any habit' },
-    { id: 'perfect_day', icon: '✅', name: 'Perfect Day', desc: '100% completion in a single day' },
-    { id: 'perfect_week', icon: '🌟', name: 'Perfect Week', desc: '100% every day for 7 consecutive days' },
-    { id: '30_day_champion', icon: '📅', name: '30-Day Champion', desc: '30 total perfect days' },
-    { id: 'building_momentum', icon: '🚀', name: 'Building Momentum', desc: '50 total habits logged as Done' },
-    { id: 'century', icon: '💯', name: 'Century', desc: '100 total habits logged as Done' },
-    { id: 'variety_pack', icon: '🎨', name: 'Variety Pack', desc: 'Habits active in 5+ different categories' },
-    { id: 'night_owl', icon: '🦉', name: 'Night Owl', desc: 'Log a habit after 11 PM' }
-  ];
+  const filtered = BADGE_DEFINITIONS.filter(b =>
+    filter === 'All' ? true : b.category === filter
+  );
+
+  const earnedCount = BADGE_DEFINITIONS.filter(b => earnedIds.has(b.id)).length;
 
   return (
-    <div className="p-6 max-w-4xl mx-auto animate-in fade-in duration-500">
-      <div className="mb-8">
-        <h1 className="text-3xl font-bold font-display">Badges & Achievements</h1>
-        <p className="text-[var(--text-secondary)] mt-1">Unlock milestones as you build consistency.</p>
+    <div className="page-enter" style={{ padding: '24px 20px', maxWidth: '780px', margin: '0 auto', paddingBottom: '100px' }}>
+
+      {/* Header */}
+      <div style={{ marginBottom: '24px' }}>
+        <div style={{ display: 'flex', alignItems: 'center', gap: '10px', marginBottom: '6px' }}>
+          <Trophy style={{ width: '24px', height: '24px', color: '#FBBF24' }} />
+          <h1 style={{ fontFamily: 'var(--font-display)', fontWeight: 900, fontSize: 'clamp(1.6rem, 4vw, 2.2rem)', letterSpacing: '-0.02em' }}>
+            Achievements
+          </h1>
+        </div>
+        <p style={{ color: 'var(--text-secondary)', fontSize: '0.875rem' }}>
+          {earnedCount} of {BADGE_DEFINITIONS.length} badges unlocked
+        </p>
+        {/* Overall progress bar */}
+        <div style={{ marginTop: '12px' }}>
+          <div className="progress-bar-track" style={{ height: '6px' }}>
+            <motion.div
+              className="progress-bar-fill"
+              style={{ height: '6px' }}
+              initial={{ width: '0%' }}
+              animate={{ width: `${(earnedCount / BADGE_DEFINITIONS.length) * 100}%` }}
+              transition={{ duration: 1, ease: 'easeOut' }}
+            />
+          </div>
+        </div>
       </div>
 
-      <div className="grid grid-cols-2 md:grid-cols-3 lg:grid-cols-4 gap-4">
-        {BADGE_DEFINITIONS.map(badge => {
-          const isEarned = earned.find(e => e.badgeId === badge.id);
-          return (
-            <div 
-              key={badge.id}
-              className={`glass-card p-6 flex flex-col items-center text-center transition-all ${
-                isEarned ? 'border-[var(--accent-amber)] bg-[var(--accent-amber)]/5' : 'opacity-60 grayscale'
-              }`}
-            >
-              <div className="text-5xl mb-4 drop-shadow-xl">{badge.icon}</div>
-              <h3 className={`font-bold ${isEarned ? 'text-[var(--accent-amber)]' : 'text-[var(--text-muted)]'}`}>
-                {badge.name}
-              </h3>
-              <p className="text-xs text-[var(--text-secondary)] mt-2">{badge.desc}</p>
-              {isEarned && (
-                <span className="text-[10px] bg-[var(--bg-elevated)] px-2 py-1 rounded-full mt-3 font-mono">
-                  Unlocked
-                </span>
-              )}
-            </div>
-          );
-        })}
+      {/* Category filters */}
+      <div style={{ display: 'flex', gap: '8px', flexWrap: 'wrap', marginBottom: '24px' }}>
+        {CATEGORIES.map(cat => (
+          <button
+            key={cat}
+            onClick={() => setFilter(cat)}
+            className={`filter-pill ${filter === cat ? 'active' : 'inactive'}`}
+          >
+            {cat}
+          </button>
+        ))}
+      </div>
+
+      {/* Badge grid */}
+      <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fill, minmax(150px, 1fr))', gap: '16px' }}>
+        <AnimatePresence mode="popLayout">
+          {filtered.map((badge, i) => {
+            const isEarned   = earnedIds.has(badge.id);
+            const isSelected = selectedBadge === badge.id;
+            const earnedAt   = earned.find(e => e.badgeId === badge.id)?.earnedAt;
+
+            return (
+              <motion.div
+                key={badge.id}
+                layout
+                initial={{ opacity: 0, scale: 0.8 }}
+                animate={{ opacity: 1, scale: 1 }}
+                exit={{ opacity: 0, scale: 0.8 }}
+                transition={{ delay: i * 0.04, duration: 0.25 }}
+                whileHover={{ y: -3 }}
+                whileTap={{ scale: 0.95 }}
+                onClick={() => setSelectedBadge(isSelected ? null : badge.id)}
+                style={{
+                  background:   isEarned
+                    ? 'linear-gradient(135deg, rgba(249,115,22,0.12), rgba(251,191,36,0.06))'
+                    : 'var(--bg-surface)',
+                  borderRadius: '20px',
+                  border:       `2px solid ${isEarned ? 'rgba(249,115,22,0.35)' : isSelected ? 'rgba(249,115,22,0.2)' : 'var(--border-default)'}`,
+                  padding:      '20px 16px',
+                  display:      'flex',
+                  flexDirection: 'column',
+                  alignItems:   'center',
+                  textAlign:    'center',
+                  cursor:       'pointer',
+                  boxShadow:    isEarned ? '0 0 20px rgba(249,115,22,0.12)' : 'none',
+                  transition:   'all 0.2s ease',
+                }}
+              >
+                {/* Badge icon */}
+                <div
+                  style={{
+                    width:     '64px',
+                    height:    '64px',
+                    borderRadius: '50%',
+                    display:   'flex',
+                    alignItems: 'center',
+                    justifyContent: 'center',
+                    fontSize:  '2rem',
+                    marginBottom: '10px',
+                    background:  isEarned
+                      ? 'radial-gradient(circle, rgba(249,115,22,0.2), rgba(251,191,36,0.08))'
+                      : '#222222',
+                    border: isEarned ? '2px solid rgba(249,115,22,0.3)' : '2px solid #2A2A2A',
+                    boxShadow: isEarned ? '0 0 18px rgba(249,115,22,0.3), inset 0 0 10px rgba(249,115,22,0.05)' : 'none',
+                    filter:    isEarned ? 'none' : 'grayscale(1) brightness(0.35)',
+                  }}
+                >
+                  {isEarned ? badge.icon : <Lock style={{ width: '22px', height: '22px', color: '#525252' }} />}
+                </div>
+
+                <h3
+                  style={{
+                    fontFamily: 'var(--font-display)',
+                    fontWeight: isEarned ? 800 : 600,
+                    fontSize:   '0.82rem',
+                    color:      isEarned ? '#F97316' : 'var(--text-muted)',
+                    marginBottom: '4px',
+                    lineHeight: 1.3,
+                  }}
+                >
+                  {badge.name}
+                </h3>
+
+                <p style={{ fontSize: '0.68rem', color: 'var(--text-secondary)', lineHeight: 1.4 }}>
+                  {badge.desc}
+                </p>
+
+                {isEarned && (
+                  <span
+                    style={{
+                      marginTop: '8px',
+                      fontSize:  '0.62rem',
+                      background: 'rgba(34,197,94,0.12)',
+                      color:     '#22C55E',
+                      padding:   '3px 8px',
+                      borderRadius: '100px',
+                      fontWeight: 700,
+                      fontFamily: 'var(--font-display)',
+                    }}
+                  >
+                    ✓ Unlocked
+                  </span>
+                )}
+
+                {!isEarned && (
+                  <span
+                    style={{
+                      marginTop:  '8px',
+                      fontSize:   '0.62rem',
+                      background: 'rgba(249,115,22,0.08)',
+                      color:      '#F97316',
+                      padding:    '3px 8px',
+                      borderRadius: '100px',
+                      fontWeight: 700,
+                      fontFamily: 'var(--font-display)',
+                      opacity:    0.8,
+                    }}
+                  >
+                    {badge.requirement}
+                  </span>
+                )}
+              </motion.div>
+            );
+          })}
+        </AnimatePresence>
+      </div>
+
+      {/* Category breakdown */}
+      <div style={{ marginTop: '32px' }}>
+        <h2 style={{ fontFamily: 'var(--font-display)', fontWeight: 800, fontSize: '1rem', marginBottom: '14px' }}>
+          By Category
+        </h2>
+        <div style={{ display: 'flex', flexDirection: 'column', gap: '10px' }}>
+          {(['Streaks', 'Completion', 'Consistency', 'Milestones'] as const).map(cat => {
+            const total     = BADGE_DEFINITIONS.filter(b => b.category === cat).length;
+            const earnedCat = BADGE_DEFINITIONS.filter(b => b.category === cat && earnedIds.has(b.id)).length;
+            const pct       = total > 0 ? (earnedCat / total) * 100 : 0;
+            return (
+              <div key={cat}>
+                <div style={{ display: 'flex', justifyContent: 'space-between', fontSize: '0.82rem', marginBottom: '6px' }}>
+                  <span style={{ fontFamily: 'var(--font-display)', fontWeight: 700 }}>{cat}</span>
+                  <span style={{ color: 'var(--text-secondary)' }}>{earnedCat}/{total}</span>
+                </div>
+                <div className="progress-bar-track" style={{ height: '6px' }}>
+                  <motion.div
+                    className="progress-bar-fill"
+                    style={{ height: '6px' }}
+                    initial={{ width: '0%' }}
+                    animate={{ width: `${pct}%` }}
+                    transition={{ duration: 0.8, ease: 'easeOut' }}
+                  />
+                </div>
+              </div>
+            );
+          })}
+        </div>
       </div>
     </div>
   );
